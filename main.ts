@@ -19,6 +19,21 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// The numbers the pitch states, as data, so the text cannot drift from
+// its own recipe: each named ingredient with its grams and its protein.
+// Shop-bought values per 100 g: low-fat cottage cheese ~11 g, egg ~6 g
+// each, oat flour ~13 g, passata ~1.3 g, light mozzarella ~22 g,
+// chicken breast ~31 g, turkey pepperoni ~20 g.
+const RECIPE = [
+  { name: "low-fat cottage cheese", grams: 250, protein: 27.5 },
+  { name: "eggs", grams: 100, protein: 12 },
+  { name: "oat flour", grams: 60, protein: 8 },
+  { name: "passata", grams: 150, protein: 2 },
+  { name: "light mozzarella", grams: 150, protein: 33 },
+  { name: "shredded chicken breast", grams: 200, protein: 62 },
+  { name: "turkey pepperoni", grams: 60, protein: 12 },
+] as const;
+
 const PITCH =
   "One kilo of pizza, 155 grams of protein — and it still eats like pizza night. " +
   "The crust is 250 g cottage cheese blended with two eggs and 60 g oat flour: " +
@@ -29,6 +44,22 @@ const PITCH =
   "the cheese, and the topping, adding up to 155 g in all. " +
   "Twelve minutes at 220°C and it comes out blistered, cheesy, gone in one sitting. " +
   "Bake it tonight.";
+
+// The pitch's numbers must match its recipe: the named food sums to
+// ~970 g (oil and herbs take it to a kilo) and ~156 g of protein, claimed
+// in the text as 155 g. If the recipe ever changes without the text, the
+// entry fails here instead of pitching numbers it cannot back up.
+const totalGrams = RECIPE.reduce((sum, item) => sum + item.grams, 0);
+const totalProtein = RECIPE.reduce((sum, item) => sum + item.protein, 0);
+if (totalGrams < 900 || totalGrams > 1000) {
+  throw new Error(`recipe must sum to about a kilo, got ${totalGrams} g`);
+}
+if (totalProtein < 150 || totalProtein > 160) {
+  throw new Error(`recipe protein must be about 155 g, got ${totalProtein} g`);
+}
+if (!PITCH.includes("155 g") || !PITCH.includes("250 g cottage cheese")) {
+  throw new Error("pitch must state the recipe's headline numbers");
+}
 
 // The gate reads /output/entry.txt: UTF-8 text, 1 to 600 characters, more
 // than whitespace. The pitch is one line: no newline inside, no leading or
